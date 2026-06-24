@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Trade Sandbox</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #0d1117; color: #e6edf3;
+  font-family: 'Consolas', 'Monaco', monospace;
+  display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+}
+#topbar {
+  display: flex; align-items: center; padding: 6px 14px;
+  background: #161b22; border-bottom: 1px solid #30363d;
+  gap: 10px; flex-shrink: 0; height: 42px;
+}
+#topbar h1 { font-size: 13px; color: #58a6ff; letter-spacing: 1px; margin-right: 4px; }
+.btn {
+  padding: 4px 13px; border: 1px solid transparent; border-radius: 5px;
+  cursor: pointer; font-family: inherit; font-size: 12px; font-weight: bold;
+  transition: filter .1s;
+}
+.btn:hover   { filter: brightness(1.25); }
+.btn:active  { filter: brightness(0.9); }
+.btn:disabled { opacity: .35; cursor: not-allowed; }
+.btn-play  { background:#238636; color:#fff; border-color:#2ea043; }
+.btn-pause { background:#9e6a03; color:#fff; border-color:#bb8009; }
+.btn-reset { background:#21262d; color:#e6edf3; border-color:#484f58; }
+.btn-step  { background:#21262d; color:#e6edf3; border-color:#484f58; }
+.btn-buy   { background:#1a7f4e; color:#fff; border-color:#2ea043; font-size:13px; }
+.btn-sell  { background:#8b1d2a; color:#fff; border-color:#da3633; font-size:13px; }
+.btn-close2{ background:#21262d; color:#e6edf3; border-color:#484f58; }
+.btn-bot   { background:#21262d; color:#8b949e; border-color:#484f58; letter-spacing:.5px; }
+.btn-bot.on{ background:#0d3a2a; color:#3fb950; border-color:#2ea043; }
+.btn-apply { background:#21262d; color:#58a6ff; border-color:#388bfd; font-size:11px; padding:3px 10px; }
+.btn-apply:hover { background:#1c2a3a; }
+#speed-label { font-size:11px; color:#8b949e; }
+#speed-input { width:72px; accent-color:#58a6ff; cursor:pointer; }
+#speed-val   { font-size:11px; color:#8b949e; min-width:44px; }
+#gen-label   { font-size:11px; color:#8b949e; margin-left:6px; }
+#gen-select {
+  background:#21262d; color:#e6edf3; border:1px solid #484f58;
+  border-radius:5px; font-family:inherit; font-size:11px;
+  padding:3px 6px; cursor:pointer;
+}
+#gen-select:hover { border-color:#58a6ff; }
+#main-row { flex:1; display:flex; min-height:0; }
+#chart-container { flex:1; position:relative; overflow:hidden; min-height:0; min-width:0; }
+#dist-overlay {
+  position:absolute; top:10px; right:84px; width:290px;
+  background:rgba(13,17,23,.93); border:1px solid #30363d; border-radius:8px;
+  padding:10px 12px; display:none; z-index:5; backdrop-filter:blur(2px);
+}
+#dist-head { font-size:10px; color:#8b949e; text-transform:uppercase; letter-spacing:1.1px; margin-bottom:8px; }
+#dist-head #dist-model { color:#58a6ff; }
+#dist-canvas { display:block; width:100%; height:150px; }
+#dist-meta { font-size:10.5px; color:#8b949e; line-height:1.7; margin-top:7px; }
+canvas { display:block; width:100%; height:100%; }
+#terminal {
+  display:flex; height:220px; background:#161b22;
+  border-top:1px solid #30363d; flex-shrink:0;
+}
+/* ── Position panel ── */
+#pos-panel {
+  width:240px; padding:10px 14px;
+  border-right:1px solid #30363d;
+  display:flex; flex-direction:column; gap:7px; flex-shrink:0;
+}
+#price-display { font-size:22px; font-weight:bold; color:#58a6ff; letter-spacing:1px; }
+#trade-btns {
+  position:absolute; top:10px; left:10px; z-index:6;
+  display:flex; gap:6px;
+}
+#trade-btns .btn { padding:5px 11px; font-size:12px; box-shadow:0 1px 4px rgba(0,0,0,.4); }
+#pos-info { font-size:11.5px; color:#8b949e; line-height:1.65; }
+.pv { color:#e6edf3; } .pp { color:#3fb950; } .pl { color:#f85149; }
+/* ── History panel ── */
+#history-panel {
+  flex:1; min-width:0; padding:10px 14px;
+  display:flex; flex-direction:column; gap:4px; overflow:hidden;
+}
+#history-panel h3 { font-size:10px; color:#8b949e; text-transform:uppercase; letter-spacing:1.2px; flex-shrink:0; }
+#trade-table { font-size:11px; border-collapse:collapse; width:100%; }
+#trade-table th { color:#8b949e; text-align:left; padding:2px 8px 2px 0; border-bottom:1px solid #30363d; }
+#trade-table td { padding:2px 8px 2px 0; }
+.tp { color:#3fb950; } .tl { color:#f85149; }
+#trade-wrap { overflow-y:auto; flex:1; scrollbar-color:#30363d #161b22; scrollbar-width:thin; }
+#trade-wrap::-webkit-scrollbar { width:10px; height:10px; }
+#trade-wrap::-webkit-scrollbar-track { background:#161b22; }
+#trade-wrap::-webkit-scrollbar-thumb { background:#30363d; border-radius:5px; border:2px solid #161b22; }
+#trade-wrap::-webkit-scrollbar-thumb:hover { background:#484f58; }
+#total-pnl { font-size:12px; font-weight:bold; padding-top:5px; border-top:1px solid #30363d; flex-shrink:0; }
+#ccount { margin-left:auto; font-size:11px; color:#484f58; }
+/* ── Bot code panel ── */
+#bot-panel {
+  width:33%; flex-shrink:0; padding:10px 14px;
+  border-right:1px solid #30363d;
+  display:flex; flex-direction:column; gap:5px;
+}
+#bot-header {
+  display:flex; align-items:center; gap:8px; flex-shrink:0;
+}
+#bot-header h3 { font-size:10px; color:#8b949e; text-transform:uppercase; letter-spacing:1.2px; }
+#strategy-select {
+  background:#21262d; color:#e6edf3; border:1px solid #484f58;
+  border-radius:5px; font-family:inherit; font-size:11px; padding:3px 6px; cursor:pointer;
+}
+#strategy-select:hover { border-color:#58a6ff; }
+#bot-dot { font-size:10px; color:#484f58; transition:color .3s; }
+#bot-dot.running { color:#3fb950; }
+#bot-dot.error   { color:#f85149; }
+#bot-stats {
+  font-size:11px; color:#8b949e; line-height:1.7; flex-shrink:0;
+  display:flex; flex-direction:column;
+}
+#bot-stats span { color:#e6edf3; }
+/* Layered code editor: highlighted <pre> behind a transparent <textarea> */
+#editor-wrap { position:relative; flex:1; min-height:0; }
+#bot-pre, #bot-code {
+  position:absolute; inset:0; margin:0; box-sizing:border-box;
+  padding:8px 10px; border:1px solid #30363d; border-radius:6px;
+  font-family:'Consolas','Monaco',monospace; font-size:11.5px; line-height:1.55;
+  tab-size:2; white-space:pre-wrap; word-break:break-word; overflow-wrap:break-word;
+  overflow:auto;
+}
+#bot-pre {
+  background:#0d1117; color:#c9d1d9; pointer-events:none; z-index:0;
+  scrollbar-color:#30363d #0d1117; scrollbar-width:thin;
+}
+#bot-pre code { font:inherit; }
+#bot-code {
+  z-index:1; background:transparent; color:transparent; caret-color:#c9d1d9;
+  resize:none; outline:none; transition:border-color .15s;
+  scrollbar-color:#30363d #0d1117; scrollbar-width:thin;
+}
+#bot-code:focus { border-color:#388bfd; }
+#bot-code.has-error { border-color:#f85149; }
+#bot-code::-webkit-scrollbar, #bot-pre::-webkit-scrollbar { width:10px; height:10px; }
+#bot-code::-webkit-scrollbar-track, #bot-pre::-webkit-scrollbar-track { background:#0d1117; }
+#bot-code::-webkit-scrollbar-thumb, #bot-pre::-webkit-scrollbar-thumb { background:#30363d; border-radius:5px; border:2px solid #0d1117; }
+#bot-code::-webkit-scrollbar-thumb:hover, #bot-pre::-webkit-scrollbar-thumb:hover { background:#484f58; }
+/* Syntax token colors (GitHub-dark palette) */
+.tok-kw  { color:#ff7b72; }
+.tok-str { color:#a5d6ff; }
+.tok-com { color:#8b949e; font-style:italic; }
+.tok-num,
+.tok-lit { color:#79c0ff; }
+.tok-fn  { color:#d2a8ff; }
+#bot-error {
+  font-size:10.5px; color:#f85149; min-height:14px;
+  flex-shrink:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+#bot-log-title {
+  font-size:10px; color:#8b949e; text-transform:uppercase;
+  letter-spacing:1.2px; flex-shrink:0;
+}
+#bot-log-wrap {
+  height:80px; overflow-y:auto; flex-shrink:0;
+  background:#0d1117; color:#c9d1d9;
+  border:1px solid #30363d; border-radius:6px;
+  padding:8px 10px;
+  scrollbar-color:#30363d #0d1117; scrollbar-width:thin;
+}
+#bot-log-wrap::-webkit-scrollbar { width:10px; height:10px; }
+#bot-log-wrap::-webkit-scrollbar-track { background:#0d1117; }
+#bot-log-wrap::-webkit-scrollbar-thumb { background:#30363d; border-radius:5px; border:2px solid #0d1117; }
+#bot-log-wrap::-webkit-scrollbar-thumb:hover { background:#484f58; }
+#bot-log {
+  font-family:'Consolas','Monaco',monospace;
+  font-size:11.5px; color:#c9d1d9; line-height:1.55;
+}
+
+/* ── Light mode ──────────────────────────────────────────────────── */
+body.light { background:#ffffff; color:#24292f; }
+body.light #topbar { background:#f6f8fa; border-color:#d0d7de; }
+body.light #topbar h1 { color:#0969da; }
+body.light #terminal { background:#f6f8fa; border-color:#d0d7de; }
+body.light #pos-panel,
+body.light #history-panel,
+body.light #bot-panel { border-color:#d0d7de; }
+body.light #trade-table th { color:#57606a; border-color:#d0d7de; }
+body.light #trade-table td { color:#24292f; }
+body.light #total-pnl { border-color:#d0d7de; }
+body.light #history-panel h3 { color:#57606a; }
+body.light #trade-wrap { scrollbar-color:#d0d7de #f6f8fa; }
+body.light #trade-wrap::-webkit-scrollbar-track { background:#f6f8fa; }
+body.light #trade-wrap::-webkit-scrollbar-thumb { background:#d0d7de; border-color:#f6f8fa; }
+body.light #trade-wrap::-webkit-scrollbar-thumb:hover { background:#afb8c1; }
+body.light #ccount { color:#8c959f; }
+body.light #pos-info { color:#57606a; }
+body.light .pv { color:#24292f; }
+body.light #bot-header h3 { color:#57606a; }
+body.light #bot-stats { color:#57606a; }
+body.light #bot-stats span { color:#24292f; }
+body.light #bot-run-status { color:#8c959f; }
+body.light #bot-pre {
+  background:#f6f8fa; color:#24292f;
+  scrollbar-color:#d0d7de #f6f8fa;
+}
+body.light #bot-pre, body.light #bot-code { border-color:#d0d7de; }
+body.light #bot-code { caret-color:#24292f; scrollbar-color:#d0d7de #f6f8fa; }
+body.light #bot-code:focus { border-color:#0969da; }
+body.light #bot-code::-webkit-scrollbar-track,
+body.light #bot-pre::-webkit-scrollbar-track { background:#f6f8fa; }
+body.light #bot-code::-webkit-scrollbar-thumb,
+body.light #bot-pre::-webkit-scrollbar-thumb { background:#d0d7de; border-color:#f6f8fa; }
+body.light #bot-code::-webkit-scrollbar-thumb:hover,
+body.light #bot-pre::-webkit-scrollbar-thumb:hover { background:#afb8c1; }
+/* Light-mode token colors */
+body.light .tok-kw  { color:#cf222e; }
+body.light .tok-str { color:#0a3069; }
+body.light .tok-com { color:#6e7781; }
+body.light .tok-num,
+body.light .tok-lit { color:#0550ae; }
+body.light .tok-fn  { color:#8250df; }
+body.light #bot-log { color:#24292f; }
+body.light #bot-log-title { color:#57606a; }
+body.light #bot-log-wrap {
+  background:#f6f8fa; border-color:#d0d7de;
+  scrollbar-color:#d0d7de #f6f8fa;
+}
+body.light #bot-log-wrap::-webkit-scrollbar-track { background:#f6f8fa; }
+body.light #bot-log-wrap::-webkit-scrollbar-thumb { background:#d0d7de; border-color:#f6f8fa; }
+body.light #bot-log-wrap::-webkit-scrollbar-thumb:hover { background:#afb8c1; }
+body.light .btn-reset,
+body.light .btn-step,
+body.light .btn-close2 { background:#f6f8fa; color:#24292f; border-color:#d0d7de; }
+body.light .btn-bot { background:#f6f8fa; color:#57606a; border-color:#d0d7de; }
+body.light .btn-bot.on { background:#dafbe1; color:#1a7f37; border-color:#2da44e; }
+body.light .btn-apply { background:#f6f8fa; color:#0969da; border-color:#0969da; }
+body.light .btn-apply:hover { background:#ddf4ff; }
+body.light #gen-select,
+body.light #strategy-select { background:#f6f8fa; color:#24292f; border-color:#d0d7de; }
+body.light #speed-label,
+body.light #gen-label,
+body.light #speed-val { color:#57606a; }
+body.light #dist-overlay { background:rgba(246,248,250,.97); border-color:#d0d7de; }
+body.light #dist-head,
+body.light #dist-meta { color:#57606a; }
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <h1>⬡ TRADE SANDBOX</h1>
+  <button class="btn btn-play"  id="btn-play">▶ Play</button>
+  <button class="btn btn-pause" id="btn-pause" style="display:none">⏸ Pause</button>
+  <button class="btn btn-step"  id="btn-step-back"  disabled title="Step back one tick">◀ Tick</button>
+  <button class="btn btn-step"  id="btn-step-fwd"   disabled title="Step forward one tick">Tick ▶</button>
+  <button class="btn btn-reset" id="btn-reset">↺ Reset</button>
+  <span id="speed-label">Speed:</span>
+  <input type="range" id="speed-input" min="0" max="9" step="1" value="2">
+  <span id="speed-val">8 t/s</span>
+  <span id="gen-label">Model:</span>
+  <select id="gen-select" title="Price generation model">
+    <option value="gbm">GBM (Brownian)</option>
+    <option value="jump">Jump-Diffusion (Merton)</option>
+    <option value="studentt">Student-t (fat tails)</option>
+    <option value="ou">Ornstein-Uhlenbeck (mean-revert)</option>
+    <option value="garch">GARCH(1,1) (vol clustering)</option>
+    <option value="heston">Heston (stochastic vol)</option>
+    <option value="hawkes">Hawkes (self-exciting)</option>
+    <option value="orderbook">Order Book (agent-based)</option>
+  </select>
+  <button class="btn btn-bot" id="btn-dist" title="Toggle return-distribution panel">📊 DIST</button>
+  <button class="btn btn-bot" id="btn-theme" title="Toggle light/dark mode" style="margin-left:auto">☀️</button>
+  <span id="ccount">Candles: 0</span>
+</div>
+
+<div id="main-row">
+
+  <!-- ── Bot code editor (left column) ── -->
+  <div id="bot-panel">
+    <div id="bot-header">
+      <h3>🤖 Bot Code</h3>
+      <span id="bot-dot">●</span>
+      <button class="btn btn-apply" id="btn-apply" title="Apply changes (↵)" disabled>↵</button>
+      <button class="btn btn-apply" id="btn-popout" title="Open editor in a new window">⧉</button>
+      <select id="strategy-select" title="Load a predefined strategy">
+        <option value="">Strategy…</option>
+        <option value="breakout">Breakout (20-bar)</option>
+        <option value="shadow">Shadow imbalance (5-bar wicks)</option>
+      </select>
+    </div>
+
+    <!-- User writes the bot body here.
+         Available per-tick context (read-only unless noted):
+           ctx.price   — last mid price
+           ctx.bid     — bid price
+           ctx.ask     — ask price
+           ctx.candles — closed candles [{open,high,low,close}]
+           ctx.bar     — forming candle (or null)
+           ctx.pos     — current position ({dir,entry,highWater}) or null
+           ctx.pips    — running total P&L in pips
+           ctx.PIP     — pip size (0.0001)
+           ctx.POINT   — point size (0.00001)
+           ctx.buy()   — open long (closes any open position first)
+           ctx.sell()  — open short (closes any open position first)
+           ctx.close() — close current position
+           ctx.log(s)  — append to bot log below
+    -->
+    <div id="editor-wrap">
+    <pre id="bot-pre" aria-hidden="true"><code id="bot-hl"></code></pre>
+    <textarea id="bot-code" spellcheck="false">// Simple breakout strategy: buy above N-bar high, sell below N-bar low
+const N = 20;
+if (ctx.candles.length < N) return;
+const recent = ctx.candles.slice(-N);
+const hi = Math.max(...recent.map(c => c.high));
+const lo = Math.min(...recent.map(c => c.low));
+
+if (!ctx.pos) {
+  if (ctx.price >= hi)  { ctx.buy();  ctx.log('BUY  breakout @ ' + ctx.price.toFixed(5)); }
+  if (ctx.price <= lo)  { ctx.sell(); ctx.log('SELL breakout @ ' + ctx.price.toFixed(5)); }
+}
+// Exit: 3-pip trailing stop after 1-pip profit, hard stop at -5 pips
+if (ctx.pos) {
+  const side = ctx.pos.dir === 'long' ? 1 : -1;
+  const pnl  = side * (ctx.price - ctx.pos.entry) / ctx.PIP;
+  const peak = side * (ctx.pos.highWater - ctx.pos.entry) / ctx.PIP;
+  if (peak > 1 && pnl < peak - 3) ctx.close();
+  if (pnl < -5) ctx.close();
+}</textarea>
+    </div>
+
+    <div id="bot-error"></div>
+    <h3 id="bot-log-title">Logs</h3>
+    <div id="bot-log-wrap"><div id="bot-log"></div></div>
+  </div>
+
+  <div id="chart-container">
+    <canvas id="chart"></canvas>
+    <div id="trade-btns">
+      <button class="btn btn-buy"    id="btn-buy">▲ BUY</button>
+      <button class="btn btn-sell"   id="btn-sell">▼ SELL</button>
+      <button class="btn btn-close2" id="btn-close2" disabled>✕ Close</button>
+      <button class="btn btn-bot"    id="btn-bot">⚡ BOT</button>
+    </div>
+    <div id="dist-overlay">
+      <div id="dist-head">Return Distribution <span id="dist-model"></span></div>
+      <canvas id="dist-canvas"></canvas>
+      <div id="dist-meta"></div>
+    </div>
+  </div>
+
+</div><!-- #main-row -->
+
+<div id="terminal">
+
+  <!-- Position -->
+  <div id="pos-panel">
+    <div id="price-display">——————</div>
+    <div id="pos-info"><span style="color:#484f58">No open position</span></div>
+    <div id="bot-stats">
+      <div>Trades <span id="bot-trades">0</span></div>
+      <div>Win <span id="bot-winrate">—</span></div>
+      <div>P&L <span id="bot-pnl" style="color:#3fb950">+0.0</span></div>
+    </div>
+    <div id="bot-run-status" style="font-size:10.5px;color:#484f58">Bot: off</div>
+  </div>
+
+  <!-- Trade history -->
+  <div id="history-panel">
+    <h3>Trade History</h3>
+    <div id="trade-wrap">
+      <table id="trade-table">
+        <thead><tr><th>#</th><th>Dir</th><th>Entry</th><th>Exit</th><th>Pips</th></tr></thead>
+        <tbody id="trade-body"></tbody>
+      </table>
+    </div>
+    <div id="total-pnl">Total P&L: <span id="total-pips" style="color:#3fb950">0.0 pips</span></div>
+  </div>
+
+
+</div><!-- #terminal -->
+
+<script>
+'use strict';
+// ══════════════════════════════════════════════════════════════════
+//  Config
+// ══════════════════════════════════════════════════════════════════
+const TICKS_PER_CANDLE = 30;
+const INITIAL_PRICE    = 1.20000;
+const POINT            = 0.00001;
+const PIP              = 0.0001;
+const GBM_SIGMA        = 0.00055;
+const GBM_MU           = 0.000005;
+const MAX_CANDLES      = 3000;
+const VISIBLE_CANDLES  = 110;
+
+const C_DARK = {
+  bg:'#0d1117', grid:'#1c2128', text:'#8b949e',
+  bull:'#3fb950', bear:'#f85149',
+  posLine:'#ffd700', curLine:'#58a6ff',
+  bid:'#3fb950', ask:'#f85149',
+};
+const C_LIGHT = {
+  bg:'#ffffff', grid:'#e8ecf0', text:'#57606a',
+  bull:'#1a7f37', bear:'#cf222e',
+  posLine:'#9a6700', curLine:'#0969da',
+  bid:'#1a7f37', ask:'#cf222e',
+};
+const C = { ...C_DARK };
+
+// ══════════════════════════════════════════════════════════════════
+//  State
+// ══════════════════════════════════════════════════════════════════
+let candles       = [];
+let currentCandle = null;
+let tickBuf       = 0;
+let lastPrice     = INITIAL_PRICE;
+let lastBid       = INITIAL_PRICE;
+let lastAsk       = INITIAL_PRICE;
+let isPlaying     = false;
+let tickTimer     = null;
+
+// Manual / shared trading state
+let position  = null;
+let trades    = [];
+let totalPips = 0;
+
+// Tick history for step-back
+let tickHistory   = [];
+let tickPlayhead  = -1;
+let tickSnapshots = [];
+
+// Absolute candle counter
+let totalCandlesEver = 0;
+let scrollOffset     = 0;
+let isDragging       = false, dragStartX = 0, dragStartScroll = 0;
+
+// ══════════════════════════════════════════════════════════════════
+//  Bot state
+// ══════════════════════════════════════════════════════════════════
+let botEnabled       = false;
+let botFn            = null;       // compiled user function, null if parse error
+let botError         = '';
+let botLastSignalBar = -1;
+let botTrades        = [];         // trades attributed to the bot this session
+let botTotalPips     = 0;
+let botLogLines      = [];
+const BOT_LOG_MAX    = 60;
+let lastAppliedSrc   = '';         // source of the currently compiled bot
+
+// Enable the Apply button only when the editor differs from what's compiled
+function updateApplyState() {
+  const dirty = document.getElementById('bot-code').value !== lastAppliedSrc;
+  document.getElementById('btn-apply').disabled = !dirty;
+}
+
+// ── Minimal JS syntax highlighter ──────────────────────────────────
+const JS_KEYWORDS = /\b(const|let|var|function|return|if|else|for|while|break|continue|new|typeof|instanceof|of|in|do|switch|case|default|void|delete|class|extends|try|catch|finally|throw|yield|await|async)\b/;
+const JS_LITERALS = /\b(true|false|null|undefined|NaN|Infinity|this)\b/;
+function escHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function highlightJS(code){
+  // Order matters: comments & strings first so keywords inside them aren't matched
+  const re = new RegExp(
+    '(\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/)' +                    // 1 comment
+    '|(`(?:\\\\.|[^`\\\\])*`|"(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\')' + // 2 string
+    '|' + JS_KEYWORDS.source +                                    // 3 keyword
+    '|' + JS_LITERALS.source +                                    // 4 literal
+    '|\\b(\\d[\\d_]*\\.?\\d*(?:[eE][+-]?\\d+)?)\\b' +             // 5 number
+    '|([A-Za-z_$][\\w$]*)(?=\\s*\\()',                            // 6 function call
+    'g');
+  let out='', last=0, m;
+  while ((m = re.exec(code))) {
+    out += escHtml(code.slice(last, m.index));
+    let cls = m[1] ? 'tok-com' : m[2] ? 'tok-str' : m[3] ? 'tok-kw'
+            : m[4] ? 'tok-lit' : m[5] ? 'tok-num' : 'tok-fn';
+    out += '<span class="' + cls + '">' + escHtml(m[0]) + '</span>';
+    last = m.index + m[0].length;
+  }
+  out += escHtml(code.slice(last));
+  return out + '\n';   // trailing newline keeps the last line visible under the caret
+}
+
+// Repaint the highlight layer behind the main editor and sync scroll
+function syncHighlight() {
+  const ta = document.getElementById('bot-code');
+  const hl = document.getElementById('bot-hl');
+  if (!hl) return;
+  hl.innerHTML = highlightJS(ta.value);
+  const pre = document.getElementById('bot-pre');
+  pre.scrollTop = ta.scrollTop;
+  pre.scrollLeft = ta.scrollLeft;
+}
+
+// Compile the textarea contents into a Function.
+// Returns true on success, false on syntax error.
+function compileBot() {
+  const src = document.getElementById('bot-code').value;
+  const errEl = document.getElementById('bot-error');
+  const codeEl = document.getElementById('bot-code');
+  try {
+    // Wrap in strict-mode function that receives ctx
+    botFn = new Function('ctx', '"use strict";\n' + src);
+    botError = '';
+    errEl.textContent = '';
+    codeEl.classList.remove('has-error');
+    setBotDot('running');
+    lastAppliedSrc = src;          // mark current source as applied
+    updateApplyState();
+    return true;
+  } catch (e) {
+    botFn = null;
+    botError = e.message;
+    errEl.textContent = '⚠ ' + e.message;
+    codeEl.classList.add('has-error');
+    setBotDot('error');
+    return false;
+  }
+}
+
+function setBotDot(state) {
+  // state: '' | 'running' | 'error'
+  const dot = document.getElementById('bot-dot');
+  dot.className = '';
+  if (state) dot.classList.add(state);
+}
+
+function setBotRunStatus(msg) {
+  document.getElementById('bot-run-status').textContent =
+    botEnabled ? (msg || 'Bot: watching…') : 'Bot: off';
+}
+
+function botLog(msg) {
+  botLogLines.push(msg);
+  if (botLogLines.length > BOT_LOG_MAX) botLogLines.shift();
+  renderBotLog();
+}
+
+// Render the log into the main panel, or the popup when it's open.
+function renderBotLog() {
+  if (botPopup && !botPopup.closed) {
+    const pl = botPopup.document.getElementById('plog');
+    if (pl) {
+      pl.innerHTML = botLogLines.join('<br>');
+      const w = botPopup.document.getElementById('plog-wrap');
+      if (w) w.scrollTop = w.scrollHeight;
+    }
+  } else {
+    const el = document.getElementById('bot-log');
+    el.innerHTML = botLogLines.slice(-6).join('<br>');
+    document.getElementById('bot-log-wrap').scrollTop = 999;
+  }
+}
+
+function updateBotStats() {
+  document.getElementById('bot-trades').textContent = botTrades.length;
+  const wins = botTrades.filter(t => t.pips > 0).length;
+  document.getElementById('bot-winrate').textContent =
+    botTrades.length ? Math.round(wins / botTrades.length * 100) + '%' : '—';
+  const pnlEl = document.getElementById('bot-pnl');
+  pnlEl.textContent = (botTotalPips >= 0 ? '+' : '') + botTotalPips.toFixed(1);
+  pnlEl.style.color = botTotalPips >= 0 ? '#3fb950' : '#f85149';
+}
+
+// ──────────────────────────────────────────────────────────────────
+//  Execute the bot every tick (called from the main loop)
+// ──────────────────────────────────────────────────────────────────
+function runBot() {
+  if (!botEnabled || !botFn || !currentCandle) return;
+
+  // Build context object — read-only snapshot + action functions
+  const ctx = {
+    price:   lastPrice,
+    bid:     lastBid,
+    ask:     lastAsk,
+    candles: candles,           // live reference (read-only by convention)
+    bar:     currentCandle,     // forming candle
+    pos:     position,
+    pips:    totalPips,
+    PIP:     PIP,
+    POINT:   POINT,
+    buy:  () => { openPosition('long');  },
+    sell: () => { openPosition('short'); },
+    close:() => { closePosition(); },
+    log:  (s) => botLog(String(s)),
+  };
+
+  try {
+    botFn(ctx);
+    const errEl = document.getElementById('bot-error');
+    if (errEl.textContent.startsWith('⚡')) errEl.textContent = '';
+  } catch (e) {
+    document.getElementById('bot-error').textContent = '⚡ Runtime: ' + e.message;
+    setBotDot('error');
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  Price generators
+// ══════════════════════════════════════════════════════════════════
+function boxMuller() {
+  let u, v, s;
+  do { u = Math.random()*2-1; v = Math.random()*2-1; s = u*u+v*v; } while (s>=1||s===0);
+  return u * Math.sqrt(-2 * Math.log(s) / s);
+}
+function studentT(nu) {
+  let chi2 = 0;
+  for (let i = 0; i < nu; i++) { const g = boxMuller(); chi2 += g*g; }
+  return boxMuller() / Math.sqrt(chi2 / nu);
+}
+
+let currentGen = 'gbm';
+let genState   = {};
+
+function initGenerator() {
+  genState = {
+    variance:     GBM_SIGMA * GBM_SIGMA,
+    lastShock:    0,
+    hawkesLambda: 0.02,
+    ob: {
+      bids: new Map(), asks: new Map(),
+      lastTradeTick: Math.round(INITIAL_PRICE / POINT),
+      refTick:       Math.round(INITIAL_PRICE / POINT),
+      recentMove: 0, prevMid: null, spreadTicks: 1,
+    },
+  };
+}
+
+const GENERATORS = {
+  gbm()      { return GBM_MU + GBM_SIGMA * boxMuller(); },
+  jump()     {
+    let r = GBM_MU + GBM_SIGMA * boxMuller();
+    if (Math.random() < 0.003) r += (Math.random()<.5?-1:1)*(2+Math.random()*6)*GBM_SIGMA;
+    return r;
+  },
+  studentt() {
+    const nu = 4, scale = GBM_SIGMA * Math.sqrt((nu-2)/nu);
+    return GBM_MU + scale * studentT(nu);
+  },
+  ou()       {
+    return 0.0015*(Math.log(INITIAL_PRICE)-Math.log(lastPrice)) + GBM_SIGMA*boxMuller();
+  },
+  garch()    {
+    const omega = GBM_SIGMA*GBM_SIGMA*(1-0.10-0.88), alpha=0.10, beta=0.88;
+    genState.variance = omega + alpha*genState.lastShock*genState.lastShock + beta*genState.variance;
+    const shock = Math.sqrt(genState.variance)*boxMuller();
+    genState.lastShock = shock;
+    return GBM_MU + shock;
+  },
+  heston()   {
+    const kappa=0.02, theta=GBM_SIGMA*GBM_SIGMA, xi=0.00004;
+    let v = genState.variance;
+    v += kappa*(theta-v) + xi*Math.sqrt(Math.max(v,0))*boxMuller();
+    genState.variance = Math.max(v, 1e-12);
+    return GBM_MU + Math.sqrt(genState.variance)*boxMuller();
+  },
+  hawkes()   {
+    const base=0.02, decay=0.04, excite=0.18;
+    let lam = genState.hawkesLambda;
+    lam = base + (lam-base)*(1-decay);
+    let r = GBM_MU + GBM_SIGMA*boxMuller();
+    if (Math.random() < lam) { r += (Math.random()<.5?-1:1)*(2+Math.random()*4)*GBM_SIGMA; lam += excite; }
+    genState.hawkesLambda = lam;
+    return r;
+  },
+};
+
+// Order-book model
+const OB_DEPTH=8, OB_BASE_VOL=5, OB_PROVIDERS=3, OB_TRADERS=6;
+const OB_MKT_PROB=0.5, OB_POST_OFF=2, OB_MAXDEPTH=40, OB_REV_SCALE=60;
+
+function obReseed(s, midTick) {
+  s.bids.clear(); s.asks.clear();
+  for (let i=1; i<=OB_DEPTH; i++) {
+    s.bids.set(midTick-i, OB_BASE_VOL+Math.floor(Math.random()*OB_BASE_VOL));
+    s.asks.set(midTick+i, OB_BASE_VOL+Math.floor(Math.random()*OB_BASE_VOL));
+  }
+}
+function obBest(map, isBid) {
+  let best = null;
+  for (const k of map.keys()) if (best===null||(isBid?k>best:k<best)) best=k;
+  return best;
+}
+function obMid(s) {
+  const bb=obBest(s.bids,true), ba=obBest(s.asks,false);
+  if (bb===null||ba===null) return s.lastTradeTick;
+  return (bb+ba)/2;
+}
+function obMarketBuy(s, size) {
+  while (size>0) { const a=obBest(s.asks,false); if(a===null)break; const v=s.asks.get(a),take=Math.min(v,size); s.asks.set(a,v-take); size-=take; s.lastTradeTick=a; if(s.asks.get(a)<=0)s.asks.delete(a); }
+}
+function obMarketSell(s, size) {
+  while (size>0) { const b=obBest(s.bids,true); if(b===null)break; const v=s.bids.get(b),take=Math.min(v,size); s.bids.set(b,v-take); size-=take; s.lastTradeTick=b; if(s.bids.get(b)<=0)s.bids.delete(b); }
+}
+function obPostLimit(s) {
+  const mid=Math.round(obMid(s)), off=1+Math.floor(Math.random()*OB_POST_OFF), vol=OB_BASE_VOL+Math.floor(Math.random()*OB_BASE_VOL);
+  s.bids.set(mid-off,(s.bids.get(mid-off)||0)+vol);
+  s.asks.set(mid+off,(s.asks.get(mid+off)||0)+vol);
+}
+function obTrim(s) {
+  const mid=obMid(s);
+  for (const k of [...s.bids.keys()]) if(mid-k>OB_MAXDEPTH) s.bids.delete(k);
+  for (const k of [...s.asks.keys()]) if(k-mid>OB_MAXDEPTH) s.asks.delete(k);
+}
+GENERATORS.orderbook = function() {
+  const s = genState.ob;
+  if (!s.bids.size || !s.asks.size) obReseed(s, Math.round(s.lastTradeTick));
+  const mom=s.recentMove, dev=s.refTick-s.lastTradeTick;
+  let buyBias = Math.max(.15, Math.min(.85, .5+.06*Math.sign(mom)+.05*Math.tanh(dev/OB_REV_SCALE)));
+  for (let i=0;i<OB_PROVIDERS;i++) obPostLimit(s);
+  for (let i=0;i<OB_TRADERS;i++) if(Math.random()<OB_MKT_PROB) { const sz=1+Math.floor(Math.random()*OB_BASE_VOL); Math.random()<buyBias ? obMarketBuy(s,sz) : obMarketSell(s,sz); }
+  obTrim(s);
+  const mid=obMid(s);
+  s.recentMove=mid-(s.prevMid??mid); s.prevMid=mid; s.refTick+=( mid-s.refTick)*0.001;
+  const bb=obBest(s.bids,true), ba=obBest(s.asks,false);
+  s.spreadTicks=(bb!==null&&ba!==null)?(ba-bb):1;
+  lastPrice = mid * POINT;
+  return null;
+};
+
+function nextTick() {
+  const logRet = (GENERATORS[currentGen] || GENERATORS.gbm)();
+  if (logRet !== null) lastPrice *= Math.exp(logRet);
+  return Math.round(lastPrice / POINT) * POINT;
+}
+
+initGenerator();
+
+// ══════════════════════════════════════════════════════════════════
+//  Candle aggregation
+// ══════════════════════════════════════════════════════════════════
+function applyTickCore(price) {
+  lastPrice = price;
+  const spread = (currentGen==='orderbook' && genState.ob)
+    ? Math.max(.5*PIP, genState.ob.spreadTicks*POINT)
+    : (.5+Math.random())*PIP;
+  lastBid = price; lastAsk = price + spread;
+  if (!currentCandle) {
+    currentCandle = { open:price, high:price, low:price, close:price };
+  } else {
+    if (price > currentCandle.high) currentCandle.high = price;
+    if (price < currentCandle.low)  currentCandle.low  = price;
+    currentCandle.close = price;
+  }
+  tickBuf++;
+  if (tickBuf >= TICKS_PER_CANDLE) {
+    candles.push({ ...currentCandle });
+    totalCandlesEver++;
+    if (candles.length > MAX_CANDLES) candles.shift();
+    currentCandle = { open:price, high:price, low:price, close:price };
+    tickBuf = 0;
+    return true;
+  }
+  return false;
+}
+
+function processTick(price) {
+  tickHistory.push(price);
+  tickPlayhead = tickHistory.length - 1;
+  const closed = applyTickCore(price);
+  if (closed) {
+    tickSnapshots.push({
+      tickIdx: tickPlayhead,
+      candles: candles.map(c=>({...c})),
+      currentCandle: null, tickBuf: 0, lp: price,
+    });
+  }
+}
+
+// ── Step back / forward ───────────────────────────────────────────
+function restoreToPlayhead(idx) {
+  let snap = null;
+  for (let s=tickSnapshots.length-1; s>=0; s--) {
+    if (tickSnapshots[s].tickIdx <= idx) { snap = tickSnapshots[s]; break; }
+  }
+  if (snap) {
+    candles = snap.candles.map(c=>({...c}));
+    currentCandle = snap.currentCandle ? {...snap.currentCandle} : null;
+    tickBuf = snap.tickBuf; lastPrice = snap.lp;
+  } else {
+    candles = []; currentCandle = null; tickBuf = 0;
+    lastPrice = tickHistory[0] ?? INITIAL_PRICE;
+  }
+  const startIdx = snap ? snap.tickIdx+1 : 0;
+  for (let i=startIdx; i<=idx; i++) applyTickCore(tickHistory[i]);
+  tickPlayhead = idx;
+  updateUI(); render(); updateStepButtons();
+}
+
+function stepBack()    { if (!isPlaying && tickPlayhead>0) restoreToPlayhead(tickPlayhead-1); }
+function stepForward() {
+  if (isPlaying) return;
+  if (tickPlayhead < tickHistory.length-1) { restoreToPlayhead(tickPlayhead+1); }
+  else { const p=nextTick(); processTick(p); updateUI(); render(); updateStepButtons(); }
+}
+function updateStepButtons() {
+  document.getElementById('btn-step-back').disabled = isPlaying || tickPlayhead<=0;
+  document.getElementById('btn-step-fwd').disabled  = isPlaying;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  Return-distribution panel
+// ══════════════════════════════════════════════════════════════════
+let distVisible = false;
+const distCanvas = document.getElementById('dist-canvas');
+const distCtx    = distCanvas.getContext('2d');
+const GEN_NAMES  = { gbm:'GBM', jump:'Jump-Diffusion', studentt:'Student-t',
+  ou:'Ornstein-Uhlenbeck', garch:'GARCH(1,1)', heston:'Heston', hawkes:'Hawkes', orderbook:'Order Book' };
+
+function drawDistribution() {
+  if (!distVisible) return;
+  const dpr=devicePixelRatio;
+  distCanvas.width=distCanvas.clientWidth*dpr; distCanvas.height=distCanvas.clientHeight*dpr;
+  const W=distCanvas.width, H=distCanvas.height;
+  distCtx.setTransform(1,0,0,1,0,0); distCtx.clearRect(0,0,W,H);
+  document.getElementById('dist-model').textContent = '— ' + (GEN_NAMES[currentGen]||currentGen);
+  const r=[];
+  for (let i=1;i<candles.length;i++) { const a=candles[i-1].close,b=candles[i].close; if(a>0&&b>0) r.push(Math.log(b/a)); }
+  const meta=document.getElementById('dist-meta');
+  if (r.length<5) { meta.textContent='Collecting candles…'; return; }
+  const mean=r.reduce((a,b)=>a+b,0)/r.length;
+  const varc=r.reduce((a,b)=>a+(b-mean)*(b-mean),0)/r.length;
+  const sd=Math.sqrt(varc)||1e-9;
+  const m4=r.reduce((a,b)=>a+Math.pow(b-mean,4),0)/r.length;
+  const kurt=m4/(varc*varc)-3;
+  const skew=(r.reduce((a,b)=>a+Math.pow(b-mean,3),0)/r.length)/Math.pow(sd,3);
+  const BINS=41,lo=mean-4*sd,hi=mean+4*sd,bw=(hi-lo)/BINS;
+  const hist=new Array(BINS).fill(0);
+  for (const x of r) { const k=Math.floor((x-lo)/bw); if(k>=0&&k<BINS) hist[k]++; }
+  const maxC=Math.max(...hist)||1;
+  const ML=4*dpr,MR=4*dpr,MT=4*dpr,MB=14*dpr,CW=W-ML-MR,CH=H-MT-MB;
+  const xAt=i=>ML+(i/BINS)*CW, yAt=c=>MT+(1-c/maxC)*CH;
+  distCtx.fillStyle='rgba(88,166,255,.55)';
+  for (let i=0;i<BINS;i++) if(hist[i]) distCtx.fillRect(xAt(i)+1,yAt(hist[i]),CW/BINS-1.2,MT+CH-yAt(hist[i]));
+  const peakC=r.length*bw*(1/(sd*Math.sqrt(2*Math.PI)));
+  distCtx.strokeStyle='#f0883e'; distCtx.lineWidth=2*dpr; distCtx.beginPath();
+  for(let i=0;i<=BINS;i++){const z=lo+i*bw,py=MT+(1-(Math.exp(-.5*Math.pow((z-mean)/sd,2))*peakC)/maxC)*CH; i?distCtx.lineTo(xAt(i),py):distCtx.moveTo(xAt(i),py);}
+  distCtx.stroke();
+  const zx=ML+((0-lo)/(hi-lo))*CW;
+  distCtx.strokeStyle='#30363d'; distCtx.setLineDash([3*dpr,3*dpr]);
+  distCtx.beginPath();distCtx.moveTo(zx,MT);distCtx.lineTo(zx,MT+CH);distCtx.stroke();distCtx.setLineDash([]);
+  distCtx.fillStyle='#6e7681';distCtx.font=`${9*dpr}px Consolas, Monaco, monospace`;distCtx.textAlign='center';
+  distCtx.fillText('-4σ',ML+12*dpr,H-3*dpr);distCtx.fillText('0',zx,H-3*dpr);distCtx.fillText('+4σ',W-MR-12*dpr,H-3*dpr);
+  const fat=kurt>.5?'<span style="color:#f85149">fat tails</span>':kurt<-.5?'<span style="color:#3fb950">thin tails</span>':'<span style="color:#3fb950">≈ normal</span>';
+  meta.innerHTML=`<span style="color:#f0883e">━</span> normal &nbsp;<span style="color:#58a6ff">▮</span> actual &nbsp;(n=${r.length})<br>σ ${(sd*100).toFixed(3)}% &nbsp;skew ${skew.toFixed(2)} &nbsp;kurt ${kurt.toFixed(2)} (${fat})`;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  Chart rendering
+// ══════════════════════════════════════════════════════════════════
+const canvas = document.getElementById('chart');
+const ctx    = canvas.getContext('2d');
+
+function resizeCanvas() {
+  const cont = document.getElementById('chart-container');
+  canvas.width  = cont.clientWidth  * devicePixelRatio;
+  canvas.height = cont.clientHeight * devicePixelRatio;
+  canvas.style.width  = cont.clientWidth  + 'px';
+  canvas.style.height = cont.clientHeight + 'px';
+  render();
+}
+
+function roundRect(ctx2, x, y, w, h, r) {
+  ctx2.beginPath();
+  ctx2.moveTo(x+r,y); ctx2.lineTo(x+w-r,y); ctx2.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx2.lineTo(x+w,y+h-r); ctx2.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  ctx2.lineTo(x+r,y+h);   ctx2.quadraticCurveTo(x,y+h,x,y+h-r);
+  ctx2.lineTo(x,y+r);     ctx2.quadraticCurveTo(x,y,x+r,y); ctx2.closePath();
+}
+
+function render() {
+  const W=canvas.width, H=canvas.height, dpr=devicePixelRatio;
+  ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,W,H);
+  ctx.fillStyle=C.bg; ctx.fillRect(0,0,W,H);
+  const totalBars = candles.length + (currentCandle?1:0);
+  if (totalBars===0) {
+    ctx.fillStyle='#484f58'; ctx.font=`${13*dpr}px Consolas, Monaco, monospace`; ctx.textAlign='center';
+    ctx.fillText('Press  ▶ Play  to start the simulation',W/2,H/2); return;
+  }
+  const ML=6*dpr, MR=74*dpr, MT=16*dpr, MB=26*dpr, CW=W-ML-MR, CH=H-MT-MB;
+  const maxScroll=Math.max(0,totalBars-1);
+  scrollOffset=Math.min(scrollOffset,maxScroll);
+  const centerBar=Math.max(0,totalBars-1-scrollOffset);
+  const half=Math.floor(VISIBLE_CANDLES/2);
+  const firstBar=centerBar-half, lastBar=firstBar+VISIBLE_CANDLES-1;
+  const isLive=scrollOffset===0;
+  const candleW=CW/VISIBLE_CANDLES, bodyW=Math.max(1.5*dpr,candleW*.72);
+  const toX=bar=>ML+(bar-firstBar+.5)*candleW;
+  let pMin=Infinity, pMax=-Infinity;
+  for (let b=Math.max(0,firstBar); b<=lastBar; b++) {
+    const c=b<candles.length?candles[b]:currentCandle; if(!c) continue;
+    if(c.low<pMin) pMin=c.low; if(c.high>pMax) pMax=c.high;
+  }
+  if (position && isLive) { pMin=Math.min(pMin,position.entry); pMax=Math.max(pMax,position.entry); }
+  if (pMin===Infinity) { pMin=lastPrice*.99; pMax=lastPrice*1.01; }
+  const pad=(pMax-pMin)*.10; pMin-=pad; pMax+=pad;
+  const pRange=pMax-pMin;
+  if (pRange<=0) return;
+  const toY=p=>MT+(1-(p-pMin)/pRange)*CH;
+
+  // Grid
+  ctx.lineWidth=1; ctx.font=`${10*dpr}px Consolas, Monaco, monospace`; ctx.textAlign='left';
+  for (let i=0;i<=7;i++) {
+    const p=pMin+pRange*i/7, y=toY(p);
+    ctx.strokeStyle=C.grid; ctx.beginPath(); ctx.moveTo(ML,y); ctx.lineTo(W-MR,y); ctx.stroke();
+    ctx.fillStyle=C.text; ctx.fillText(p.toFixed(5),W-MR+4*dpr,y+3.5*dpr);
+  }
+
+  // Candles
+  for (let b=Math.max(0,firstBar); b<=totalBars-1; b++) {
+    const c=b<candles.length?candles[b]:currentCandle; if(!c) continue;
+    const bull=c.close>=c.open, clr=bull?C.bull:C.bear, cx=toX(b);
+    const bTop=toY(Math.max(c.open,c.close)), bBot=toY(Math.min(c.open,c.close)), bH=Math.max(1,bBot-bTop);
+    ctx.strokeStyle=clr; ctx.lineWidth=Math.max(1,dpr*.8);
+    ctx.beginPath(); ctx.moveTo(cx,toY(c.high)); ctx.lineTo(cx,toY(c.low)); ctx.stroke();
+    ctx.fillStyle=clr;
+    if (b>=candles.length) ctx.globalAlpha=.65;
+    ctx.fillRect(cx-bodyW/2,bTop,bodyW,bH); ctx.globalAlpha=1;
+  }
+
+  // Position entry line
+  if (position) {
+    const py=toY(position.entry);
+    ctx.strokeStyle=C.posLine; ctx.lineWidth=1.5*dpr; ctx.setLineDash([6*dpr,4*dpr]);
+    ctx.beginPath(); ctx.moveTo(ML,py); ctx.lineTo(W-MR,py); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=C.posLine; ctx.font=`${10*dpr}px Consolas, Monaco, monospace`; ctx.textAlign='left';
+    ctx.fillText((position.dir==='long'?'▲ ':'▼ ')+position.entry.toFixed(5),W-MR+4*dpr,py-3*dpr);
+  }
+
+  // Bid / Ask level lines
+  const badgeH=16*dpr;
+  const drawLevel=(price,color,label,above)=>{
+    const y=toY(price); if(y<MT||y>MT+CH) return;
+    ctx.strokeStyle=color; ctx.globalAlpha=.55; ctx.lineWidth=1*dpr;
+    ctx.setLineDash([1*dpr,3*dpr]);
+    ctx.beginPath(); ctx.moveTo(ML,y); ctx.lineTo(W-MR,y); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha=1;
+    ctx.fillStyle=color; ctx.font=`${9*dpr}px Consolas, Monaco, monospace`; ctx.textAlign='left';
+    ctx.fillText(label,ML+4*dpr, above ? y-3*dpr : y+9*dpr);
+  };
+  drawLevel(lastAsk,C.ask,'ASK '+lastAsk.toFixed(5),true);   // label above line
+  drawLevel(lastBid,C.bid,'BID '+lastBid.toFixed(5),false);  // label below line
+
+  // Current-price line
+  const cpy=toY(lastPrice), cpyVisible=cpy>=MT&&cpy<=MT+CH;
+  ctx.strokeStyle=C.curLine; ctx.lineWidth=1.2*dpr; ctx.setLineDash([2*dpr,3*dpr]);
+  ctx.beginPath(); ctx.moveTo(ML,cpy); ctx.lineTo(W-MR,cpy); ctx.stroke(); ctx.setLineDash([]);
+  if (cpyVisible) {
+    ctx.fillStyle=C.curLine; ctx.fillRect(W-MR,cpy-badgeH/2,MR-2,badgeH);
+    ctx.fillStyle='#fff'; ctx.font=`bold ${10*dpr}px Consolas, Monaco, monospace`; ctx.textAlign='center';
+    ctx.fillText(lastPrice.toFixed(5),W-MR+(MR-2)/2,cpy+3.5*dpr);
+  } else {
+    const arrowY=cpy<MT?MT+8*dpr:MT+CH-8*dpr, arrow=cpy<MT?'▲':'▼';
+    ctx.fillStyle=C.curLine; ctx.fillRect(W-MR,arrowY-badgeH/2,MR-2,badgeH);
+    ctx.fillStyle='#fff'; ctx.font=`bold ${10*dpr}px Consolas, Monaco, monospace`; ctx.textAlign='center';
+    ctx.fillText(arrow+' '+lastPrice.toFixed(5),W-MR+(MR-2)/2,arrowY+3.5*dpr);
+  }
+
+  // LIVE snap badge
+  if (!isLive) {
+    const bw2=52*dpr,bh=18*dpr,bx=W-MR-bw2-6*dpr,by=MT+4*dpr;
+    ctx.fillStyle='rgba(88,166,255,0.18)'; ctx.strokeStyle=C.curLine; ctx.lineWidth=1*dpr;
+    roundRect(ctx,bx,by,bw2,bh,4*dpr); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=C.curLine; ctx.font=`bold ${10*dpr}px Consolas, Monaco, monospace`; ctx.textAlign='center';
+    ctx.fillText('◉ LIVE',bx+bw2/2,by+bh*.68);
+    canvas._liveBadge={x:bx/dpr,y:by/dpr,w:bw2/dpr,h:bh/dpr};
+  } else { canvas._liveBadge=null; }
+
+  drawDistribution();
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  Trading terminal UI
+// ══════════════════════════════════════════════════════════════════
+function fmtPips(p) { return (p>=0?'+':'')+p.toFixed(1)+' pips'; }
+
+// Price a position would be *closed* at (long sells on bid, short buys on ask)
+function markPrice(dir) { return dir==='long' ? lastBid : lastAsk; }
+// Open P&L in pips for the current position, valued at the close price
+function posPips(p)      { const s=p.dir==='long'?1:-1; return s*(markPrice(p.dir)-p.entry)/PIP; }
+
+function updateUI() {
+  const el=document.getElementById('price-display');
+  el.textContent=lastPrice.toFixed(5);
+  if (candles.length>=1) el.style.color=candles[candles.length-1].close>=candles[candles.length-1].open?'#3fb950':'#f85149';
+  const pi=document.getElementById('pos-info'), cb=document.getElementById('btn-close2');
+  if (!position) { pi.innerHTML='<span style="color:#484f58">No open position</span>'; cb.disabled=true; }
+  else {
+    cb.disabled=false;
+    // Mark to market & advance the high-water mark toward the best close price
+    const mark=markPrice(position.dir);
+    if (position.dir==='long')  position.highWater=Math.max(position.highWater,mark);
+    else                        position.highWater=Math.min(position.highWater,mark);
+    const pnl=posPips(position);
+    const cls=pnl>=0?'pp':'pl';
+    const side=position.dir==='long'?1:-1;
+    const peakPips=side*(position.highWater-position.entry)/PIP;
+    pi.innerHTML=
+      `<div><span style="color:#8b949e">Dir: </span><span class="pv">${position.dir==='long'?'▲ LONG':'▼ SHORT'}</span></div>`+
+      `<div><span style="color:#8b949e">Entry: </span><span class="pv">${position.entry.toFixed(5)}</span></div>`+
+      `<div><span style="color:#8b949e">Peak: </span><span class="pp">+${peakPips.toFixed(1)} pips</span></div>`+
+      `<div><span style="color:#8b949e">P&amp;L: </span><span class="${cls}">${fmtPips(pnl)}</span></div>`;
+  }
+  document.getElementById('ccount').textContent='Candles: '+candles.length;
+}
+
+function openPosition(dir) {
+  if (position) closePosition();
+  // Enter at the price you actually pay: long buys the ask, short sells the bid
+  const entry = dir==='long' ? lastAsk : lastBid;
+  position={ dir, entry, highWater:markPrice(dir) };
+  updateUI(); render();
+}
+
+function closePosition() {
+  if (!position) return;
+  const exit=markPrice(position.dir);          // long sells bid, short buys ask
+  const pnl=posPips(position);
+  totalPips+=pnl;
+  trades.push({dir:position.dir, entry:position.entry, exit, pips:pnl});
+  // attribute to bot if bot was responsible
+  if (botEnabled) {
+    botTrades.push({pips:pnl});
+    botTotalPips+=pnl;
+    updateBotStats();
+  }
+  position=null;
+  updateTradeHistory(); updateUI(); render();
+}
+
+function updateTradeHistory() {
+  const tbody=document.getElementById('trade-body');
+  tbody.innerHTML='';
+  trades.slice(-15).reverse().forEach((t,i) => {
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${trades.length-i}</td><td>${t.dir==='long'?'▲':'▼'}</td><td>${t.entry.toFixed(5)}</td><td>${t.exit.toFixed(5)}</td><td class="${t.pips>=0?'tp':'tl'}">${fmtPips(t.pips)}</td>`;
+    tbody.appendChild(tr);
+  });
+  const te=document.getElementById('total-pips');
+  te.textContent=fmtPips(totalPips); te.style.color=totalPips>=0?'#3fb950':'#f85149';
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  Simulation control
+// ══════════════════════════════════════════════════════════════════
+const SPEED_STEPS=[1,2,5,10,20,40,80,200,500,1000];
+
+function tickInterval() {
+  const idx=parseInt(document.getElementById('speed-input').value);
+  const tps=SPEED_STEPS[idx];
+  return tps>=1000?0:Math.round(1000/tps);
+}
+
+function scheduleNext() {
+  const delay=tickInterval();
+  if (delay===0) {
+    tickTimer=requestAnimationFrame(()=>{
+      if (!isPlaying) return;
+      const BATCH=50;
+      for (let i=0;i<BATCH;i++) { processTick(nextTick()); runBot(); }
+      updateUI(); render(); scheduleNext();
+    });
+  } else {
+    tickTimer=setTimeout(()=>{
+      if (!isPlaying) return;
+      processTick(nextTick()); runBot();
+      updateUI(); render(); scheduleNext();
+    }, delay);
+  }
+}
+
+function play() {
+  if (isPlaying) return;
+  if (tickPlayhead < tickHistory.length-1) restoreToPlayhead(tickHistory.length-1);
+  isPlaying=true;
+  document.getElementById('btn-play').style.display='none';
+  document.getElementById('btn-pause').style.display='';
+  updateStepButtons(); scheduleNext();
+}
+
+function pause() {
+  isPlaying=false;
+  clearTimeout(tickTimer); cancelAnimationFrame(tickTimer);
+  document.getElementById('btn-play').style.display='';
+  document.getElementById('btn-pause').style.display='none';
+  updateStepButtons();
+}
+
+function reset() {
+  pause();
+  candles=[]; currentCandle=null; tickBuf=0;
+  lastPrice=INITIAL_PRICE;
+  position=null; trades=[]; totalPips=0;
+  botTrades=[]; botTotalPips=0;
+  scrollOffset=0; totalCandlesEver=0;
+  tickHistory=[]; tickPlayhead=-1; tickSnapshots=[];
+  botLogLines=[]; document.getElementById('bot-log').innerHTML='';
+  document.getElementById('bot-error').textContent='';
+  initGenerator(); updateStepButtons(); updateTradeHistory(); updateBotStats(); updateUI(); render();
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  Tab key in textarea → insert 2 spaces instead of focus-jumping
+// ══════════════════════════════════════════════════════════════════
+document.getElementById('bot-code').addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  e.preventDefault();
+  const ta=e.target, s=ta.selectionStart, end=ta.selectionEnd;
+  ta.value=ta.value.substring(0,s)+'  '+ta.value.substring(end);
+  ta.selectionStart=ta.selectionEnd=s+2;
+  updateApplyState(); syncHighlight();
+});
+document.getElementById('bot-code').addEventListener('input', () => { updateApplyState(); syncHighlight(); });
+document.getElementById('bot-code').addEventListener('scroll', syncHighlight);
+
+// ══════════════════════════════════════════════════════════════════
+//  Events + boot
+// ══════════════════════════════════════════════════════════════════
+document.getElementById('btn-step-back').addEventListener('click', stepBack);
+document.getElementById('btn-step-fwd').addEventListener('click',  stepForward);
+document.getElementById('btn-play').addEventListener('click',   play);
+document.getElementById('btn-pause').addEventListener('click',  pause);
+document.getElementById('btn-reset').addEventListener('click',  reset);
+document.getElementById('btn-buy').addEventListener('click',    ()=>openPosition('long'));
+document.getElementById('btn-sell').addEventListener('click',   ()=>openPosition('short'));
+document.getElementById('btn-close2').addEventListener('click', closePosition);
+
+// BOT toggle
+document.getElementById('btn-bot').addEventListener('click', () => {
+  if (!botEnabled) {
+    if (!compileBot()) return;   // don't enable if code has errors
+  }
+  botEnabled=!botEnabled;
+  const btn=document.getElementById('btn-bot');
+  btn.classList.toggle('on', botEnabled);
+  btn.textContent=botEnabled?'⚡ BOT ON':'⚡ BOT';
+  setBotDot(botEnabled?'running':'');
+  setBotRunStatus();
+  if (!botEnabled && position) closePosition();
+});
+
+// Apply button — recompile without toggling enabled state
+document.getElementById('btn-apply').addEventListener('click', () => {
+  compileBot();
+  if (botEnabled) setBotDot('running');
+});
+
+// ── Predefined strategies ──────────────────────────────────────────
+const STRATEGIES = {
+  breakout:
+`// Simple breakout strategy: buy above N-bar high, sell below N-bar low
+const N = 20;
+if (ctx.candles.length < N) return;
+const recent = ctx.candles.slice(-N);
+const hi = Math.max(...recent.map(c => c.high));
+const lo = Math.min(...recent.map(c => c.low));
+
+if (!ctx.pos) {
+  if (ctx.price >= hi)  { ctx.buy();  ctx.log('BUY  breakout @ ' + ctx.price.toFixed(5)); }
+  if (ctx.price <= lo)  { ctx.sell(); ctx.log('SELL breakout @ ' + ctx.price.toFixed(5)); }
+}
+// Exit: 3-pip trailing stop after 1-pip profit, hard stop at -5 pips
+if (ctx.pos) {
+  const side = ctx.pos.dir === 'long' ? 1 : -1;
+  const pnl  = side * (ctx.price - ctx.pos.entry) / ctx.PIP;
+  const peak = side * (ctx.pos.highWater - ctx.pos.entry) / ctx.PIP;
+  if (peak > 1 && pnl < peak - 3) ctx.close();
+  if (pnl < -5) ctx.close();
+}`,
+
+  shadow:
+`// Shadow-imbalance: compare the upper vs lower wicks of the last 5 candles.
+// On the first tick of each new candle, trade the side with the smaller wick
+// sum (i.e. follow the rejection): bigger lower wicks -> long, bigger upper -> short.
+if (ctx.candles.length < 5) return;
+
+// First tick of the forming candle: it's still a single point (high === low).
+if (!ctx.bar || ctx.bar.high !== ctx.bar.low) return;
+
+const last5 = ctx.candles.slice(-5);
+let topSum = 0, botSum = 0;
+for (const c of last5) {
+  topSum += c.high - Math.max(c.open, c.close);  // upper shadow height
+  botSum += Math.min(c.open, c.close) - c.low;   // lower shadow height
+}
+
+// Only trade when one wick side is at least 1.3x the other.
+if (botSum >= 1.3 * topSum && botSum > 0) {
+  ctx.buy();  ctx.log('BUY  wicks lo=' + botSum.toFixed(5) + ' >= 1.3x hi=' + topSum.toFixed(5));
+} else if (topSum >= 1.3 * botSum && topSum > 0) {
+  ctx.sell(); ctx.log('SELL wicks hi=' + topSum.toFixed(5) + ' >= 1.3x lo=' + botSum.toFixed(5));
+}`,
+};
+
+document.getElementById('strategy-select').addEventListener('change', e => {
+  const code = STRATEGIES[e.target.value];
+  if (!code) return;
+  const ta = document.getElementById('bot-code');
+  ta.value = code;
+  if (botPopup && !botPopup.closed) {
+    const pc = botPopup.document.getElementById('code');
+    if (pc) pc.value = code;
+  }
+  compileBot();                 // load & compile the selected strategy
+  if (botEnabled) setBotDot('running');
+  syncHighlight();
+  // refresh the popup highlight layer if it's open
+  if (botPopup && !botPopup.closed) {
+    const ph = botPopup.document.getElementById('phl');
+    if (ph) ph.innerHTML = highlightJS(code);
+  }
+  e.target.selectedIndex = 0;   // reset back to the "Strategy…" label
+});
+
+// ── Pop-out editor window ──────────────────────────────────────────
+let botPopup = null;
+
+function openBotPopup() {
+  // Re-focus an already-open popup instead of spawning another
+  if (botPopup && !botPopup.closed) { botPopup.focus(); return; }
+
+  const codeEl = document.getElementById('bot-code');
+  const html = `<head><meta charset="UTF-8">
+<title>Bot Code Editor</title>
+<style>
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:#0d1117; color:#e6edf3; font-family:'Consolas','Monaco',monospace;
+       display:flex; flex-direction:column; height:100vh; padding:10px; gap:8px; }
+#bar { display:flex; align-items:center; gap:10px; flex-shrink:0; }
+#bar h1 { font-size:12px; color:#58a6ff; letter-spacing:1px; }
+button { padding:5px 14px; border:1px solid #388bfd; border-radius:5px; cursor:pointer;
+         font-family:inherit; font-size:12px; font-weight:bold; background:#21262d; color:#58a6ff; }
+button:hover { background:#1c2a3a; }
+#err { font-size:11px; color:#f85149; min-height:14px; flex-shrink:0; }
+#wrap { position:relative; flex:1; min-height:0; }
+#pre, #code {
+  position:absolute; inset:0; margin:0; box-sizing:border-box;
+  border:1px solid #30363d; border-radius:6px; padding:10px 12px;
+  font-family:'Consolas','Monaco',monospace; font-size:12.5px; line-height:1.55;
+  tab-size:2; white-space:pre-wrap; word-break:break-word; overflow-wrap:break-word;
+  overflow:auto; scrollbar-color:#30363d #0d1117; scrollbar-width:thin;
+}
+#pre { background:#0d1117; color:#c9d1d9; pointer-events:none; z-index:0; }
+#code { z-index:1; background:transparent; color:transparent; caret-color:#c9d1d9; resize:none; outline:none; }
+#code:focus { border-color:#388bfd; }
+.scroll::-webkit-scrollbar, #pre::-webkit-scrollbar, #code::-webkit-scrollbar { width:10px; }
+.scroll::-webkit-scrollbar-track, #pre::-webkit-scrollbar-track, #code::-webkit-scrollbar-track { background:#0d1117; }
+.scroll::-webkit-scrollbar-thumb, #pre::-webkit-scrollbar-thumb, #code::-webkit-scrollbar-thumb { background:#30363d; border-radius:5px; border:2px solid #0d1117; }
+.tok-kw{color:#ff7b72;} .tok-str{color:#a5d6ff;} .tok-com{color:#8b949e;font-style:italic;}
+.tok-num,.tok-lit{color:#79c0ff;} .tok-fn{color:#d2a8ff;}
+h2 { font-size:10px; color:#8b949e; text-transform:uppercase; letter-spacing:1.2px; flex-shrink:0; }
+#plog-wrap { height:140px; flex-shrink:0; overflow-y:auto; background:#0d1117; color:#c9d1d9;
+             border:1px solid #30363d; border-radius:6px; padding:8px 10px; }
+#plog { font-family:'Consolas','Monaco',monospace; font-size:12px; color:#c9d1d9; line-height:1.55; }
+</style></head>
+<body>
+<div id="bar"><h1>🤖 BOT CODE</h1><button id="apply">Apply ↵</button><span style="font-size:11px;color:#8b949e">Ctrl/⌘+Enter to apply</span></div>
+<div id="wrap"><pre id="pre" aria-hidden="true"><code id="phl"></code></pre><textarea id="code" spellcheck="false"></textarea></div>
+<div id="err"></div>
+<h2>Logs</h2>
+<div id="plog-wrap" class="scroll"><div id="plog"></div></div>
+</body>`;
+
+  botPopup = window.open('', 'botCodeEditor', 'width=620,height=560');
+  if (!botPopup) { alert('Popup blocked — allow popups for this page.'); return; }
+
+  // Write into the existing same-origin about:blank document (no navigation,
+  // so no load race — DOM is ready synchronously).
+  botPopup.document.documentElement.innerHTML = html;
+
+  const pWin = botPopup;
+  let didSetup = false;
+  const setup = () => {
+    if (didSetup) return;
+    const pCode = pWin.document.getElementById('code');
+    const pErr  = pWin.document.getElementById('err');
+    if (!pCode || !pErr) { setTimeout(setup, 30); return; }  // DOM not ready yet
+    didSetup = true;
+    pCode.value = codeEl.value;
+
+    const pPre = pWin.document.getElementById('pre');
+    const pHl  = pWin.document.getElementById('phl');
+    const pSync = () => {
+      pHl.innerHTML = highlightJS(pCode.value);
+      pPre.scrollTop = pCode.scrollTop; pPre.scrollLeft = pCode.scrollLeft;
+    };
+    pSync();
+
+    const apply = () => {
+      codeEl.value = pCode.value;
+      const ok = compileBot();
+      if (botEnabled) setBotDot('running');
+      pErr.textContent = ok ? '' : '⚠ ' + botError;
+    };
+
+    // Keep main textarea in sync as the user types in the popup
+    pCode.addEventListener('input', () => { codeEl.value = pCode.value; updateApplyState(); syncHighlight(); pSync(); });
+    pCode.addEventListener('scroll', pSync);
+    pCode.addEventListener('keydown', e => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const s = pCode.selectionStart, en = pCode.selectionEnd;
+        pCode.value = pCode.value.substring(0,s) + '  ' + pCode.value.substring(en);
+        pCode.selectionStart = pCode.selectionEnd = s + 2;
+        codeEl.value = pCode.value; updateApplyState(); syncHighlight(); pSync();
+      }
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); apply(); }
+    });
+    pWin.document.getElementById('apply').addEventListener('click', apply);
+    pWin.addEventListener('beforeunload', () => {
+      botPopup = null;
+      // Restore the in-page editor column and shrink the chart back
+      document.getElementById('bot-panel').style.display = '';
+      renderBotLog();
+      resizeCanvas();
+    });
+
+    // Hide the in-page editor column → chart expands to full width
+    document.getElementById('bot-panel').style.display = 'none';
+    resizeCanvas();
+    renderBotLog();   // seed the popup log with existing lines
+    pCode.focus();
+  };
+
+  // DOM was written synchronously above, so setup() succeeds immediately.
+  setup();
+}
+
+document.getElementById('btn-popout').addEventListener('click', openBotPopup);
+
+// Speed
+function updateSpeedLabel() {
+  const idx=parseInt(document.getElementById('speed-input').value);
+  const tps=SPEED_STEPS[idx];
+  document.getElementById('speed-val').textContent=tps>=1000?tps/1000+'k t/s':tps+' t/s';
+}
+document.getElementById('speed-input').addEventListener('input', updateSpeedLabel);
+updateSpeedLabel();
+
+// Generator picker
+document.getElementById('gen-select').addEventListener('change', e=>{
+  currentGen=e.target.value; reset();
+});
+
+// Distribution panel toggle
+document.getElementById('btn-dist').addEventListener('click',()=>{
+  distVisible=!distVisible;
+  document.getElementById('btn-dist').classList.toggle('on',distVisible);
+  document.getElementById('dist-overlay').style.display=distVisible?'block':'none';
+  if (distVisible) drawDistribution();
+});
+
+// Light / dark theme toggle
+let isLight = false;
+function applyTheme(light) {
+  isLight = light;
+  document.body.classList.toggle('light', light);
+  Object.assign(C, light ? C_LIGHT : C_DARK);
+  document.getElementById('btn-theme').textContent = light ? '🌙' : '☀️';
+  render();
+  if (distVisible) drawDistribution();
+}
+document.getElementById('btn-theme').addEventListener('click', () => applyTheme(!isLight));
+
+// Mouse pan
+function barsPerCssPx() {
+  const cont=document.getElementById('chart-container');
+  return VISIBLE_CANDLES/(cont.clientWidth-6-74);
+}
+canvas.addEventListener('mousedown',e=>{
+  if(e.button!==0) return;
+  isDragging=true; dragStartX=e.clientX; dragStartScroll=scrollOffset;
+  canvas.style.cursor='grabbing';
+});
+canvas.addEventListener('mousemove',e=>{
+  if(!isDragging) return;
+  scrollOffset=Math.max(0,dragStartScroll+(-Math.round((e.clientX-dragStartX)*barsPerCssPx())));
+  render();
+});
+function endDrag(){if(!isDragging)return; isDragging=false; canvas.style.cursor='crosshair'; render();}
+canvas.addEventListener('mouseup',endDrag); canvas.addEventListener('mouseleave',endDrag);
+canvas.addEventListener('wheel',e=>{e.preventDefault();scrollOffset=Math.max(0,scrollOffset+Math.sign(e.deltaY||e.deltaX)*3);render();},{passive:false});
+canvas.addEventListener('dblclick',()=>{scrollOffset=0;render();});
+canvas.addEventListener('click',e=>{
+  const lb=canvas._liveBadge; if(!lb) return;
+  const rect=canvas.getBoundingClientRect(),cx=e.clientX-rect.left,cy=e.clientY-rect.top;
+  if(cx>=lb.x&&cx<=lb.x+lb.w&&cy>=lb.y&&cy<=lb.y+lb.h){scrollOffset=0;render();}
+});
+
+canvas.style.cursor='crosshair';
+
+// Initial compile (so the default code is ready)
+compileBot();
+syncHighlight();   // paint the initial highlight layer
+
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+</script>
+</body>
+</html>
