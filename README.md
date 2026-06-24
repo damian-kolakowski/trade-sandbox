@@ -6,6 +6,8 @@ charting, the trading terminal, and a live code editor — lives in
 [`index.html`](index.html). Just open it in a browser; there is no build step
 and nothing to install.
 
+![Trade Sandbox screenshot](screen.png)
+
 ## Features
 
 ### Synthetic price feed
