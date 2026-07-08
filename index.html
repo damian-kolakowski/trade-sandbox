@@ -238,6 +238,47 @@ body.light #speed-val { color:#57606a; }
 body.light #dist-overlay { background:rgba(246,248,250,.97); border-color:#d0d7de; }
 body.light #dist-head,
 body.light #dist-meta { color:#57606a; }
+
+/* ── AI strategy editor modal ── */
+#ai-overlay {
+  position:fixed; inset:0; z-index:50; display:none;
+  background:rgba(1,4,9,.66); backdrop-filter:blur(2px);
+  align-items:center; justify-content:center;
+}
+#ai-overlay.open { display:flex; }
+#ai-modal {
+  width:min(680px,92vw); max-height:90vh; overflow-y:auto;
+  background:#161b22; border:1px solid #30363d; border-radius:10px;
+  padding:16px 18px; display:flex; flex-direction:column; gap:9px;
+  box-shadow:0 10px 40px rgba(0,0,0,.5);
+}
+#ai-modal-head { display:flex; align-items:center; }
+#ai-modal-head h2 { font-size:14px; color:#58a6ff; letter-spacing:.5px; }
+#ai-close { margin-left:auto; }
+.ai-label { font-size:11px; color:#8b949e; text-transform:uppercase; letter-spacing:.6px; }
+#ai-src, #ai-prompt {
+  width:100%; background:#0d1117; color:#e6edf3; border:1px solid #30363d;
+  border-radius:6px; font-family:'Consolas','Monaco',monospace; font-size:12px;
+  padding:8px; resize:vertical; line-height:1.5;
+}
+#ai-src { height:150px; color:#8b949e; }
+#ai-prompt { height:80px; }
+#ai-key-row { display:flex; align-items:center; gap:8px; }
+#ai-key {
+  flex:1; background:#0d1117; color:#e6edf3; border:1px solid #30363d;
+  border-radius:6px; font-family:inherit; font-size:12px; padding:6px 8px;
+}
+#ai-model { font-size:11px; color:#484f58; white-space:nowrap; }
+#ai-key-tip { font-size:10.5px; color:#f0883e; line-height:1.5; margin-top:-2px; }
+#ai-key-tip a { color:#f0883e; text-decoration:underline; }
+#ai-status { font-size:11.5px; min-height:16px; color:#8b949e; }
+#ai-status.err { color:#f85149; }
+#ai-status.ok { color:#3fb950; }
+#ai-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:2px; }
+#ai-actions .btn, #ai-generate { font-size:12px; padding:6px 14px; }
+#ai-generate { background:#0d3a2a; color:#3fb950; border-color:#2ea043; }
+body.light #ai-modal { background:#fff; border-color:#d0d7de; }
+body.light #ai-src, body.light #ai-prompt, body.light #ai-key { background:#f6f8fa; color:#24292f; border-color:#d0d7de; }
 </style>
 </head>
 <body>
@@ -265,7 +306,6 @@ body.light #dist-meta { color:#57606a; }
   </select>
   <button class="btn btn-bot" id="btn-dist" title="Toggle return-distribution panel">📊 DIST</button>
   <button class="btn btn-bot" id="btn-theme" title="Toggle light/dark mode" style="margin-left:auto">☀️</button>
-  <span id="ccount">Candles: 0</span>
 </div>
 
 <div id="main-row">
@@ -277,6 +317,7 @@ body.light #dist-meta { color:#57606a; }
       <span id="bot-dot">●</span>
       <button class="btn btn-apply" id="btn-apply" title="Apply changes (↵)" disabled>↵</button>
       <button class="btn btn-apply" id="btn-popout" title="Open editor in a new window">⧉</button>
+      <button class="btn btn-apply" id="btn-ai" title="Edit the strategy with an AI prompt">✨ AI</button>
       <select id="strategy-select" title="Load a predefined strategy">
         <option value="">Strategy…</option>
         <option value="breakout">Breakout (20-bar)</option>
@@ -373,6 +414,37 @@ if (ctx.pos) {
 
 
 </div><!-- #terminal -->
+
+<!-- ── AI strategy editor modal ── -->
+<div id="ai-overlay">
+  <div id="ai-modal">
+    <div id="ai-modal-head">
+      <h2>✨ Edit strategy with AI</h2>
+      <button class="btn btn-apply" id="ai-close" title="Close">✕</button>
+    </div>
+
+    <label class="ai-label">Current source (sent as context)</label>
+    <textarea id="ai-src" spellcheck="false" readonly></textarea>
+
+    <label class="ai-label" for="ai-prompt">Prompt — describe the change you want</label>
+    <textarea id="ai-prompt" spellcheck="false"
+      placeholder="e.g. Add a 10-pip take-profit and only trade after 50 candles have formed."></textarea>
+
+    <div id="ai-key-row">
+      <label class="ai-label" for="ai-key" style="margin:0">Anthropic API key</label>
+      <input type="password" id="ai-key" placeholder="sk-ant-…" autocomplete="off">
+      <span id="ai-model">claude-opus-4-8</span>
+    </div>
+    <div id="ai-key-tip">Stored only in this browser (localStorage) and sent directly to Anthropic. Get a key at <a href="https://console.anthropic.com" target="_blank" rel="noopener">console.anthropic.com</a>.</div>
+
+    <div id="ai-status"></div>
+
+    <div id="ai-actions">
+      <button class="btn btn-apply" id="ai-cancel">Cancel</button>
+      <button class="btn btn-apply" id="ai-generate">✨ Generate &amp; apply</button>
+    </div>
+  </div>
+</div>
 
 <script>
 'use strict';
@@ -994,7 +1066,6 @@ function updateUI() {
       `<div><span style="color:#8b949e">Peak: </span><span class="pp">+${peakPips.toFixed(1)} pips</span></div>`+
       `<div><span style="color:#8b949e">P&amp;L: </span><span class="${cls}">${fmtPips(pnl)}</span></div>`;
   }
-  document.getElementById('ccount').textContent='Candles: '+candles.length;
 }
 
 function openPosition(dir) {
@@ -1320,6 +1391,138 @@ h2 { font-size:10px; color:#8b949e; text-transform:uppercase; letter-spacing:1.2
 }
 
 document.getElementById('btn-popout').addEventListener('click', openBotPopup);
+
+// ── AI strategy editor ─────────────────────────────────────────────
+// Opens a modal with the current source as context plus a prompt textview.
+// The prompt is sent to the Claude API, which returns a new strategy body
+// that replaces the editor contents and is compiled immediately.
+const AI_MODEL = 'claude-opus-4-8';
+const AI_KEY_STORE = 'trade-sandbox-anthropic-key';
+
+// Push AI-generated code into the editor, keeping the popup + highlight in sync
+// (mirrors the strategy-select loader).
+function setEditorCode(code) {
+  const ta = document.getElementById('bot-code');
+  ta.value = code;
+  if (botPopup && !botPopup.closed) {
+    const pc = botPopup.document.getElementById('code');
+    if (pc) pc.value = code;
+    const ph = botPopup.document.getElementById('phl');
+    if (ph) ph.innerHTML = highlightJS(code);
+  }
+  compileBot();
+  if (botEnabled) setBotDot('running');
+  syncHighlight();
+}
+
+function aiStatus(msg, kind) {
+  const el = document.getElementById('ai-status');
+  el.textContent = msg || '';
+  el.className = kind || '';
+}
+
+function openAIModal() {
+  document.getElementById('ai-src').value = document.getElementById('bot-code').value;
+  const keyEl = document.getElementById('ai-key');
+  if (!keyEl.value) keyEl.value = localStorage.getItem(AI_KEY_STORE) || '';
+  aiStatus('');
+  document.getElementById('ai-overlay').classList.add('open');
+  document.getElementById('ai-prompt').focus();
+}
+function closeAIModal() {
+  document.getElementById('ai-overlay').classList.remove('open');
+}
+
+// Strip a ```lang … ``` fence if the model wrapped the code in one.
+function stripCodeFence(text) {
+  const t = text.trim();
+  const m = t.match(/^```[a-zA-Z]*\n([\s\S]*?)\n```$/);
+  return m ? m[1].trim() : t;
+}
+
+async function runAIGeneration() {
+  const key    = document.getElementById('ai-key').value.trim();
+  const prompt = document.getElementById('ai-prompt').value.trim();
+  const src    = document.getElementById('bot-code').value;
+  if (!key)    { aiStatus('Enter your Anthropic API key.', 'err'); return; }
+  if (!prompt) { aiStatus('Describe the change you want.', 'err'); return; }
+  localStorage.setItem(AI_KEY_STORE, key);
+
+  const genBtn = document.getElementById('ai-generate');
+  genBtn.disabled = true;
+  aiStatus('Generating…');
+
+  const system =
+    'You edit trading-bot strategies for a browser sandbox. The strategy is the ' +
+    'body of a function `(ctx) => { ... }` run once per tick. Available context:\n' +
+    'ctx.price, ctx.bid, ctx.ask (numbers); ctx.candles (closed candles ' +
+    '[{open,high,low,close}]); ctx.bar (forming candle or null); ctx.pos ' +
+    '({dir:"long"|"short", entry, highWater} or null); ctx.pips (running P&L); ' +
+    'ctx.PIP (0.0001); ctx.POINT (0.00001); ctx.buy(); ctx.sell(); ctx.close(); ' +
+    'ctx.log(s).\nRules: return ONLY the new function body as plain JavaScript — ' +
+    'no markdown fences, no prose, no wrapping function. Use `return;` to bail ' +
+    'early. Keep it self-contained and runnable under "use strict".';
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true',
+      },
+      body: JSON.stringify({
+        model: AI_MODEL,
+        max_tokens: 4000,
+        system,
+        messages: [{
+          role: 'user',
+          content:
+            'Current strategy body:\n```javascript\n' + src + '\n```\n\n' +
+            'Change requested:\n' + prompt + '\n\n' +
+            'Return the full updated strategy body only.',
+        }],
+      }),
+    });
+
+    if (!resp.ok) {
+      let detail = resp.status + ' ' + resp.statusText;
+      try { const j = await resp.json(); if (j.error && j.error.message) detail = j.error.message; } catch (e) {}
+      aiStatus('API error: ' + detail, 'err');
+      genBtn.disabled = false;
+      return;
+    }
+
+    const data = await resp.json();
+    const textBlock = (data.content || []).find(b => b.type === 'text');
+    const code = textBlock ? stripCodeFence(textBlock.text) : '';
+    if (!code) { aiStatus('Model returned no code.', 'err'); genBtn.disabled = false; return; }
+
+    // Validate before committing so a bad generation can't wedge the editor.
+    try { new Function('ctx', '"use strict";\n' + code); }
+    catch (e) { aiStatus('Generated code has a syntax error: ' + e.message, 'err'); genBtn.disabled = false; return; }
+
+    setEditorCode(code);
+    aiStatus('Applied ✓', 'ok');
+    genBtn.disabled = false;
+    setTimeout(closeAIModal, 550);
+  } catch (e) {
+    aiStatus('Request failed: ' + e.message + ' (check network / API key)', 'err');
+    genBtn.disabled = false;
+  }
+}
+
+document.getElementById('btn-ai').addEventListener('click', openAIModal);
+document.getElementById('ai-close').addEventListener('click', closeAIModal);
+document.getElementById('ai-cancel').addEventListener('click', closeAIModal);
+document.getElementById('ai-generate').addEventListener('click', runAIGeneration);
+document.getElementById('ai-overlay').addEventListener('mousedown', e => {
+  if (e.target.id === 'ai-overlay') closeAIModal();
+});
+document.getElementById('ai-prompt').addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); runAIGeneration(); }
+});
 
 // Speed
 function updateSpeedLabel() {
